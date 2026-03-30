@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Tajawal:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { font-family: 'Tajawal', sans-serif; background: linear-gradient(135deg, #f8f9fa 0%, #f0f2f5 100%); }
+    .amiri { font-family: 'Amiri', serif; }
+    .header-gradient { background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%); }
+    .question-card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); transition: all 0.3s ease; }
+    .question-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+    .option-btn { background: white; border: 2px solid #e5e7eb; border-radius: 10px; padding: 12px 16px; cursor: pointer; transition: all 0.3s ease; text-align: right; }
+    .option-btn:hover { border-color: #7c3aed; background: #f3f0ff; }
+    .option-btn.selected { background: #7c3aed; color: white; border-color: #7c3aed; }
+    .essay-input { width: 100%; min-height: 120px; padding: 12px; border: 2px solid #e5e7eb; border-radius: 10px; font-family: 'Tajawal', sans-serif; text-align: right; resize: vertical; transition: all 0.3s ease; }
+    .essay-input:focus { outline: none; border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1); }
+    .submit-btn { background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 14px 32px; border-radius: 10px; color: white; font-weight: 600; border: none; cursor: pointer; transition: all 0.3s ease; font-size: 16px; }
+    .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(16, 185, 129, 0.3); }
+    .fade-in { animation: fadeIn 0.5s ease forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .modal { background: white; border-radius: 16px; padding: 32px; max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+    .modal-input { width: 100%; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 10px; font-family: 'Tajawal', sans-serif; text-align: right; font-size: 16px; transition: all 0.3s ease; }
+    .modal-input:focus { outline: none; border-color: #7c3aed; }
+    .modal-btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; transition: all 0.3s ease; }
+    .modal-btn-primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; }
+    .modal-btn-primary:hover { transform: translateY(-1px); }
+    .modal-btn-secondary { background: #e5e7eb; color: #1a1a1a; }
+    .modal-btn-secondary:hover { background: #d1d5db; }
+    .question-number { color: #7c3aed; font-weight: 700; font-size: 14px; }
+    .section-label { color: #6b7280; font-size: 12px; font-weight: 500; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full overflow-auto">
+  <div id="app" class="w-full min-h-full"><!-- Header -->
+   <header class="header-gradient text-white py-12 px-6 text-center sticky top-0 z-40 shadow-lg">
+    <p class="text-sm font-semibold mb-2 opacity-90">📚 اختبر نفسك</p>
+    <h1 id="exam-title" class="amiri text-4xl md:text-5xl font-bold mb-2">امتحانات التوحيد العلمي</h1>
+    <p id="exam-subject" class="text-lg opacity-90">الصفات الإلهية والوحدانية</p>
+   </header><!-- Container -->
+   <div class="max-w-3xl mx-auto px-6 py-8">
+    <div id="questions-container"></div><!-- Submit Button -->
+    <div class="flex justify-center my-12"><button id="send-whatsapp-btn" class="submit-btn"> 📱 إرسال الإجابات </button>
+    </div><!-- Success Message -->
+    <div id="results-section" class="question-card text-center" style="display: none;">
+     <div class="text-4xl mb-4">
+      ✅
+     </div>
+     <h2 class="amiri text-2xl font-bold text-purple-700 mb-3">تم إرسال إجابتك بنجاح</h2>
+     <p class="text-gray-600">شكراً لك على تقديم الامتحان</p>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Element SDK Config
+    const defaultConfig = {
+      exam_title: 'امتحانات التوحيد العلمي',
+      exam_subject: 'الصفات الإلهية والوحدانية'
+    };
+
+    let config = { ...defaultConfig };
+
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (newConfig) => {
+        config = newConfig;
+        const titleEl = document.getElementById('exam-title');
+        const subjectEl = document.getElementById('exam-subject');
+        if (titleEl) titleEl.textContent = config.exam_title || defaultConfig.exam_title;
+        if (subjectEl) subjectEl.textContent = config.exam_subject || defaultConfig.exam_subject;
+      },
+      mapToCapabilities: () => ({
+        recolorables: [],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      }),
+      mapToEditPanelValues: () => new Map([
+        ['exam_title', config.exam_title || defaultConfig.exam_title],
+        ['exam_subject', config.exam_subject || defaultConfig.exam_subject]
+      ])
+    });
+
+    // Questions Data
+    const questionsData = [
+      // الصفحة 1 - الجيزة
+      { id: 1, section: 'الجيزة', question: 'ما معنى قيامه تعالى بنفسه؟ وما الدليل النقلي؟ وهل يجوز إطلاق النفس على ذات الله؟', type: 'essay', instructions: 'اشرح المعنى والدليل والحكم الشرعي' },
+      { id: 2, section: 'الجيزة', question: 'المساوي في جميع الوجوه هو:', type: 'mc', options: ['الندّ', 'المثيل', 'الشبيه', 'المماثل'], correct: 1 },
+      { id: 3, section: 'الجيزة', question: '﴿ليس كمثله شيء﴾ دليل على صفة:', type: 'mc', options: ['الوجود', 'المخالفة للحوادث', 'القيام بالنفس', 'السمع'], correct: 1 },
+      { id: 4, section: 'الجيزة', question: 'القدم الذاتي في حق الله:', type: 'mc', options: ['غير ثابت', 'ثابت', 'مستحيل', 'ممكن'], correct: 1 },
+      { id: 5, section: 'الجيزة', question: 'ما المراد بصفة الحياة اصطلاحاً؟ وما الدليل العقلي؟', type: 'essay', instructions: 'عرّف الصفة واذكر الدليل العقلي على وجوبها' },
+
+      // الصفحة 2 - القاهرة
+      { id: 6, section: 'القاهرة', question: 'القول بأن العالم مستمر بحكم التوالد الذاتي فاسد', type: 'tf', options: ['✓ صحيح', '✗ خطأ'], correct: 0 },
+      { id: 7, section: 'القاهرة', question: 'وحدة الذات تعني نفي الكم المتصل والمنفصل', type: 'tf', options: ['✓ صحيح', '✗ خطأ'], correct: 0 },
+      { id: 8, section: 'القاهرة', question: 'لصفة القدرة تعلقان هما: (صلوحي قديم وتنجيزي حادث)', type: 'tf', options: ['✓ صحيح', '✗ خطأ - لها ثلاثة تعلقات'], correct: 0 },
+      { id: 9, section: 'القاهرة', question: 'عرّف القدم، وبم يسمى؟ واذكر أنواعه إجمالاً', type: 'essay', instructions: 'عرّف القدم واذكر الأنواع: ذاتي وزماني وإضافي' },
+      { id: 10, section: 'القاهرة', question: 'يترتب على الوحدانية نفي:', type: 'essay', instructions: 'اذكر: نفي الضد ونفي الشريك والوالد والولد' },
+
+      // الصفحة 3 - الجيزة (الفيوم)
+      { id: 11, section: 'الفيوم', question: 'الدور هو توقف الشيء في وجوده على شيء آخر', type: 'tf', options: ['✓ صحيح', '✗ خطأ - هذا تعريف التسلسل'], correct: 1 },
+      { id: 12, section: 'الفيوم', question: 'الكم المتصل والمنفصل في الذات منفيان بـ:', type: 'mc', options: ['وحدة الصفات', 'وحدة الذات', 'القدم', 'الحياة'], correct: 1 },
+      { id: 13, section: 'الفيوم', question: 'إرادة الله لفعل غيره هي أمره به عند:', type: 'mc', options: ['الأشعري', 'الماتريدي', 'الكعبي', 'الجهم'], correct: 2 },
+      { id: 14, section: 'الفيوم', question: 'عرّف: القيام بالنفس - الدور - التسلسل', type: 'essay', instructions: 'اشرح كل مصطلح بوضوح مع التمييز بينها' },
+      { id: 15, section: 'الفيوم', question: 'علل: لا ينسب الشر إلى الله أدباً وإن كان هو خالقه', type: 'essay', instructions: 'اشرح الحكمة من عدم نسبة الشر مع كونه الخالق' },
+
+      // الصفحة 4 - القليوبية
+      { id: 16, section: 'القليوبية', question: 'يتعلق العلم بجميع الموجودات والمعدومات تعلقاً:', type: 'mc', options: ['تصحيحياً', 'انكشافياً', 'إبداعياً', 'إيجادياً'], correct: 1 },
+      { id: 17, section: 'القليوبية', question: 'ما هي أنواع القدرة؟ وما الدليل من القرآن؟', type: 'essay', instructions: 'اذكر الأنواع ودليل قرآني لكل نوع' },
+      { id: 18, section: 'القليوبية', question: 'صفة الحياة هي التي تصحح الاتصاف بـ:', type: 'mc', options: ['الحكمة', 'العلم والقدرة', 'الإرادة', 'الكلام'], correct: 1 },
+      { id: 19, section: 'القليوبية', question: 'طلب الفعل هو:', type: 'mc', options: ['الأمر', 'الإرادة', 'الرضا', 'القدرة'], correct: 1 },
+      { id: 20, section: 'القليوبية', question: 'قوة مودعة في الحدقة هي صفة:', type: 'mc', options: ['السمع', 'البصر', 'الكلام', 'القدرة'], correct: 1 },
+
+      // الصفحة 5 - الدقهلية
+      { id: 21, section: 'الدقهلية', question: 'استدل بـ (وعنت الوجوه للحي القيوم) على:', type: 'mc', options: ['الوحدانية', 'الحياة والقيام بالنفس', 'المخالفة للحوادث', 'العلم'], correct: 1 },
+      { id: 22, section: 'الدقهلية', question: '﴿ليس كمثله شيء﴾ دليل على:', type: 'mc', options: ['الوجود', 'الحياة', 'المخالفة للحوادث', 'القيام'], correct: 2 },
+      { id: 23, section: 'الدقهلية', question: '﴿عالم الغيب والشهادة﴾ دليل على صفة:', type: 'mc', options: ['الحياة', 'القدرة', 'العلم', 'السمع'], correct: 2 },
+      { id: 24, section: 'الدقهلية', question: '﴿وما كان الله ليعجزه من شيء﴾ دليل على:', type: 'mc', options: ['الحياة', 'العلم', 'القدرة', 'الإرادة'], correct: 2 },
+      { id: 25, section: 'الدقهلية', question: 'اذكر أنواع القدم وحكم كل نوع لله', type: 'essay', instructions: 'تناول: القدم الذاتي والزماني والإضافي' },
+
+      // الصفحة 6 - الشرقية
+      { id: 26, section: 'الشرقية', question: 'علل: يجب معرفة 5 صفات سلبية تفصيلاً', type: 'essay', instructions: 'اشرح السبب والأهمية' },
+      { id: 27, section: 'الشرقية', question: 'عرّف الوحدانية واشرح نفي الكموم الخمسة', type: 'essay', instructions: 'عرّف الوحدانية وبيّن الكموم المنفية' },
+      { id: 28, section: 'الشرقية', question: 'إرادة الله لا تتعلق بـ:', type: 'mc', options: ['الممكنات', 'المستحيل والواجب', 'الأفعال', 'الحوادث'], correct: 1 },
+      { id: 29, section: 'الشرقية', question: 'صفة البقاء من الصفات:', type: 'mc', options: ['الإيجابية', 'السلبية', 'المختلط', 'المعنوية'], correct: 1 },
+      { id: 30, section: 'الشرقية', question: 'اذكر الدليل العقلي على صفة الإرادة', type: 'essay', instructions: 'استدل بالعقل على وجوب هذه الصفة' },
+
+      // الصفحة 7 - المنوفية
+      { id: 31, section: 'المنوفية', question: 'هل صفة الوجود زائدة على الذات؟ اذكر الآراء', type: 'essay', instructions: 'اذكر رأي الأشعري وغيره' },
+      { id: 32, section: 'المنوفية', question: 'عرّف كلام الله النفسي والفرق بينه والكلام اللفظي', type: 'essay', instructions: 'وضح الفرق بين النفسي واللفظي' },
+      { id: 33, section: 'المنوفية', question: 'مذهب السلف في المتشابهات هو:', type: 'mc', options: ['التأويل', 'التفويض', 'الجمع', 'الاجتهاد'], correct: 1 },
+      { id: 34, section: 'المنوفية', question: 'مذهب الخلف في المتشابهات هو:', type: 'mc', options: ['التفويض', 'التأويل', 'التوقف', 'الرفع'], correct: 1 },
+      { id: 35, section: 'المنوفية', question: 'الكلام النفسي في حق الله قديم:', type: 'mc', options: ['غير قديم', 'قديم', 'حادث', 'ممكن'], correct: 1 },
+
+      // الصفحة 8 - الغربية
+      { id: 36, section: 'الغربية', question: 'ما معنى المخالفة للحوادث؟ وما الذي يجب تنزيه الله عنه؟', type: 'essay', instructions: 'اشرح المعنى والصفات المنفية' },
+      { id: 37, section: 'الغربية', question: 'اذكر تعلقات صفة القدرة بالتفصيل', type: 'essay', instructions: 'بيّن: التعلق الصلوحي والتنجيزي وغيرها' },
+      { id: 38, section: 'الغربية', question: '﴿الله خالق كل شيء﴾ دليل على:', type: 'mc', options: ['الحياة', 'القدرة والوحدانية', 'السمع', 'العلم'], correct: 1 },
+      { id: 39, section: 'الغربية', question: 'نفي الكم عن ذات الله يكون بـ:', type: 'mc', options: ['وحدة الصفات', 'وحدة الذات', 'القدم', 'البقاء'], correct: 1 },
+      { id: 40, section: 'الغربية', question: 'من الصفات السلبية:', type: 'essay', instructions: 'اذكر خمس صفات سلبية مع الشرح' },
+
+      // الصفحة 9 - البحيرة
+      { id: 41, section: 'البحيرة', question: 'اذكر المحترزات في تعريف صفة العلم', type: 'essay', instructions: 'اشرح المحترزات والقيود المهمة' },
+      { id: 42, section: 'البحيرة', question: 'ما حكم منكر صفة السمع والبصر؟', type: 'essay', instructions: 'بيّن الحكم والدليل' },
+      { id: 43, section: 'البحيرة', question: 'صفة البقاء معناها عدم الآخرية', type: 'tf', options: ['✓ صحيح', '✗ خطأ'], correct: 0 },
+      { id: 44, section: 'البحيرة', question: 'يجوز تعدد القدماء في الذات', type: 'tf', options: ['✓ صحيح', '✗ خطأ'], correct: 1 },
+      { id: 45, section: 'البحيرة', question: 'السمع والبصر صفات:', type: 'mc', options: ['سلبية', 'إيجابية', 'مختلطة', 'معنوية'], correct: 1 },
+
+      // الصفحة 10 - دمياط
+      { id: 46, section: 'دمياط', question: 'وضح الفرق بين الإرادة والرضا والأمر', type: 'essay', instructions: 'بيّن الفروقات والعلاقات بينها' },
+      { id: 47, section: 'دمياط', question: 'ما هي الصفات المعنوية وكيف تلازم صفات المعاني؟', type: 'essay', instructions: 'اشرح الصفات المعنوية والملازمة' },
+      { id: 48, section: 'دمياط', question: 'العلم يتعلق بـ:', type: 'mc', options: ['الواجب والممكن', 'الممكن والمستحيل', 'كل ما سبق', 'الواجب فقط'], correct: 2 },
+      { id: 49, section: 'دمياط', question: 'الرضا يختلف عن الإرادة في:', type: 'essay', instructions: 'بيّن أوجه الاختلاف' },
+      { id: 50, section: 'دمياط', question: 'صفات المعاني هي:', type: 'mc', options: ['العلم والقدرة والإرادة', 'السمع والبصر', 'الحياة والعلم', 'الكل صحيح'], correct: 3 },
+
+      // الصفحة 11 - كفر الشيخ
+      { id: 51, section: 'كفر الشيخ', question: 'هل الوجود صفة حقيقية أم اعتبارية؟', type: 'essay', instructions: 'ناقش الآراء المختلفة' },
+      { id: 52, section: 'كفر الشيخ', question: 'ما الدليل على استحالة التسلسل؟', type: 'essay', instructions: 'اذكر الدليل العقلي' },
+      { id: 53, section: 'كفر الشيخ', question: 'القدم الزماني هو طول مدة الوجود وحكمه:', type: 'mc', options: ['واجب', 'مستحيل', 'ممكن', 'غير معروف'], correct: 1 },
+      { id: 54, section: 'كفر الشيخ', question: 'الوجود عند الأشعري:', type: 'mc', options: ['زائد على الذات', 'عين الذات', 'حادث', 'معنى'], correct: 1 },
+      { id: 55, section: 'كفر الشيخ', question: 'من أنواع القدم:', type: 'essay', instructions: 'اذكر الثلاثة مع شرح كل نوع' },
+
+      // الصفحة 12 - الفيوم
+      { id: 56, section: 'الفيوم2', question: 'ما معنى السمع في حق الله؟ وهل يحتاج لآلة؟', type: 'essay', instructions: 'عرّف السمع وبيّن عدم احتياجه لآلة' },
+      { id: 57, section: 'الفيوم2', question: 'اذكر أقسام الحكم العقلي', type: 'essay', instructions: 'اذكر: الوجوب والاستحالة والجواز' },
+      { id: 58, section: 'الفيوم2', question: 'صلوحي قديم يعني:', type: 'mc', options: ['حدوث الصفة', 'صلاحية الصفة في الأزل', 'تنجيز الفعل', 'حقيقة الفعل'], correct: 1 },
+      { id: 59, section: 'الفيوم2', question: 'تنجيزي حادث يعني:', type: 'mc', options: ['الصلاحية القديمة', 'إيجاد الفعل في الحال', 'حدوث الصفة', 'عدم الفعل'], correct: 1 },
+      { id: 60, section: 'الفيوم2', question: 'البصر في حق الله معناه:', type: 'essay', instructions: 'عرّف البصر وحكمه' },
+
+      // الصفحة 13 - أسيوط
+      { id: 61, section: 'أسيوط', question: 'عرّف الإرادة واذكر المحترزات', type: 'essay', instructions: 'بيّن التعريف والشروط' },
+      { id: 62, section: 'أسيوط', question: 'الدليل النقلي على الوحدانية: ﴿لو كان فيهما آلهة إلا الله لفسدتا﴾', type: 'tf', options: ['✓ صحيح', '✗ خطأ'], correct: 0 },
+      { id: 63, section: 'أسيوط', question: 'ما المقصود بالخلاف في الكلام؟', type: 'essay', instructions: 'اشرح الخلاف والمذاهب' },
+      { id: 64, section: 'أسيوط', question: 'الكلام اللفظي هو:', type: 'mc', options: ['ما قام بالنفس', 'ما أُنزل على النبي', 'ما تلفظ به', 'كل ما سبق'], correct: 2 },
+      { id: 65, section: 'أسيوط', question: 'قوله تعالى ﴿فعال لما يريد﴾ دليل على:', type: 'mc', options: ['الحياة', 'القدرة والإرادة', 'العلم', 'السمع'], correct: 1 },
+
+      // الصفحة 14 - سوهاج
+      { id: 66, section: 'سوهاج', question: 'لخّص مذهب أهل السنة في أفعال العباد', type: 'essay', instructions: 'اشرح موقف أهل السنة من الاختيار والجبر' },
+      { id: 67, section: 'سوهاج', question: 'ما الصفات التي ليس لها تعلق؟', type: 'mc', options: ['العلم والقدرة', 'الحياة والسمع', 'الحياة فقط', 'الإرادة'], correct: 2 },
+      { id: 68, section: 'سوهاج', question: 'الصفات التي لها تعلق هي:', type: 'essay', instructions: 'اذكر الصفات ذات التعلق' },
+      { id: 69, section: 'سوهاج', question: 'الحياة صفة:', type: 'mc', options: ['معنوية', 'سلبية', 'إيجابية', 'لا شيء مما سبق'], correct: 0 },
+      { id: 70, section: 'سوهاج', question: 'ما أهم الفروق بين الصفات الإيجابية والسلبية؟', type: 'essay', instructions: 'بيّن الفروق والأمثلة' }
+    ];
+
+    let userAnswers = {};
+
+    function createQuestionCard(item) {
+      const card = document.createElement('div');
+      card.className = 'question-card fade-in';
+      card.dataset.questionId = item.id;
+
+      const sectionLabel = document.createElement('div');
+      sectionLabel.className = 'section-label';
+      sectionLabel.textContent = `📍 ${item.section}`;
+
+      const questionNumber = document.createElement('div');
+      questionNumber.className = 'question-number mb-2';
+      questionNumber.textContent = `السؤال ${item.id}`;
+
+      const questionText = document.createElement('div');
+      questionText.className = 'amiri text-lg font-bold text-gray-900 mb-4';
+      questionText.textContent = item.question;
+
+      card.appendChild(sectionLabel);
+      card.appendChild(questionNumber);
+      card.appendChild(questionText);
+
+      if (item.type === 'essay') {
+        if (item.instructions) {
+          const instructions = document.createElement('p');
+          instructions.className = 'text-sm text-gray-600 italic mb-3';
+          instructions.textContent = `💡 ${item.instructions}`;
+          card.appendChild(instructions);
+        }
+        
+        const textarea = document.createElement('textarea');
+        textarea.className = 'essay-input';
+        textarea.placeholder = 'اكتب إجابتك هنا...';
+        textarea.dir = 'rtl';
+        
+        const charCount = document.createElement('div');
+        charCount.className = 'text-xs text-gray-500 mt-2';
+        charCount.textContent = '0 حرف';
+        
+        textarea.addEventListener('input', () => {
+          userAnswers[item.id] = textarea.value;
+          charCount.textContent = `${textarea.value.length} حرف`;
+        });
+        
+        card.appendChild(textarea);
+        card.appendChild(charCount);
+      } else {
+        const optionsContainer = document.createElement('div');
+        optionsContainer.className = 'space-y-2';
+
+        item.options.forEach((optionText, optionIndex) => {
+          const optionEl = document.createElement('div');
+          optionEl.className = 'option-btn';
+          optionEl.textContent = optionText;
+          
+          optionEl.addEventListener('click', () => {
+            optionsContainer.querySelectorAll('.option-btn').forEach(el => {
+              el.classList.remove('selected');
+            });
+            optionEl.classList.add('selected');
+            userAnswers[item.id] = optionIndex;
+          });
+
+          optionsContainer.appendChild(optionEl);
+        });
+
+        card.appendChild(optionsContainer);
+      }
+      
+      return card;
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('questions-container');
+      container.innerHTML = '';
+      questionsData.forEach(item => {
+        container.appendChild(createQuestionCard(item));
+      });
+    }
+
+    function generateWhatsAppMessage(studentName) {
+      let answersList = '';
+      
+      questionsData.forEach(question => {
+        const studentAnswer = userAnswers[question.id] || '[لم يتم الإجابة]';
+        
+        if (question.type === 'essay') {
+          answersList += `\n${question.id}. ${question.question}\nالإجابة: ${studentAnswer}\n`;
+        } else {
+          const answerIndex = userAnswers[question.id];
+          const answerText = answerIndex !== undefined ? question.options[answerIndex] : '[لم يتم الإجابة]';
+          answersList += `\n${question.id}. ${question.question}\nالإجابة: ${answerText}\n`;
+        }
+      });
+
+      return `📝 امتحان التوحيد العلمي\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n👤 اسم الطالب/ة: ${studentName}\n⏰ الوقت: ${new Date().toLocaleString('ar-SA')}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n${answersList}`;
+    }
+
+    document.getElementById('send-whatsapp-btn').addEventListener('click', () => {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      
+      const modal = document.createElement('div');
+      modal.className = 'modal';
+      modal.dir = 'rtl';
+      
+      modal.innerHTML = `
+        <div class="mb-2 text-purple-700 text-3xl">✏️</div>
+        <h2 class="amiri text-2xl font-bold text-gray-900 mb-4">ما اسمك؟</h2>
+        <input type="text" id="student-name-input" placeholder="أدخل اسمك..." class="modal-input mb-6">
+        <div class="flex gap-3 justify-center">
+          <button id="cancel-btn" class="modal-btn modal-btn-secondary">إلغاء</button>
+          <button id="send-btn" class="modal-btn modal-btn-primary">إرسال</button>
+        </div>
+      `;
+      
+      overlay.appendChild(modal);
+      document.body.appendChild(overlay);
+      
+      const inputField = modal.querySelector('#student-name-input');
+      inputField.focus();
+      
+      function sendExam() {
+        const studentName = inputField.value.trim();
+        if (!studentName) {
+          inputField.style.borderColor = '#ef4444';
+          return;
+        }
+        
+        const message = generateWhatsAppMessage(studentName);
+        overlay.remove();
+        
+        document.getElementById('results-section').style.display = 'block';
+        document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+        window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
+      }
+      
+      modal.querySelector('#send-btn').addEventListener('click', sendExam);
+      modal.querySelector('#cancel-btn').addEventListener('click', () => overlay.remove());
+      inputField.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendExam();
+      });
+    });
+
+    renderQuestions();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e43e922b4504b79',t:'MTc3NDg0MDExNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
